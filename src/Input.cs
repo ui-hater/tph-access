@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TphAccess
 {
-    /// <summary>Real keyboard plus keys injected by the optional test driver.</summary>
+    /// <summary>Real keyboard plus keys from the controller and from the optional test driver.</summary>
     public static class Keys
     {
         private static readonly HashSet<KeyCode> InjectedDown = new HashSet<KeyCode>();
@@ -24,8 +24,8 @@ namespace TphAccess
         /// <summary>True while the hospital view runs in a frame whose keys already went to a menu.</summary>
         public static bool Blocked;
 
-        public static bool Down(KeyCode k) => !Blocked && (Input.GetKeyDown(k) || Injected(k));
-        public static bool Held(KeyCode k) => Input.GetKey(k) || Injected(k);
+        public static bool Down(KeyCode k) => !Blocked && (Input.GetKeyDown(k) || Pad.Down(k) || Injected(k));
+        public static bool Held(KeyCode k) => Input.GetKey(k) || Pad.Held(k) || Injected(k);
         public static bool Shift => Held(KeyCode.LeftShift) || Held(KeyCode.RightShift);
         // AltGr reports Ctrl+Alt on many European layouts, so it is not treated as Ctrl.
         public static bool Ctrl => (Held(KeyCode.LeftControl) || Held(KeyCode.RightControl)) && !Input.GetKey(KeyCode.AltGr);
@@ -36,7 +36,7 @@ namespace TphAccess
         {
             float now = Time.unscaledTime;
             if (Down(k)) { Next[k] = now + 0.45f; return true; }
-            if (Input.GetKey(k) && Next.TryGetValue(k, out float t) && now >= t) { Next[k] = now + 0.09f; return true; }
+            if ((Input.GetKey(k) || Pad.Held(k)) && Next.TryGetValue(k, out float t) && now >= t) { Next[k] = now + 0.09f; return true; }
             return false;
         }
     }

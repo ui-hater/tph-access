@@ -13,6 +13,7 @@ namespace TphAccess
     {
         public static Vector3 Pos;
         private static ICursorSelectable _locked;
+        private static ICursorSelectable _browsed;   // chosen with Page Up/Down, the cursor has not gone there yet
         private static Room _lastRoom;
         private static CursorMode _lastMode;
         private static readonly List<KeyValuePair<float, Action>> Later = new List<KeyValuePair<float, Action>>();
@@ -34,7 +35,7 @@ namespace TphAccess
         // ---- Life cycle ----------------------------------------------------------------------------
         public static void OnLevelStart()
         {
-            _locked = null; _lastRoom = null; _lastMode = null; _scan = -1;
+            _locked = null; _browsed = null; _lastRoom = null; _lastMode = null; _scan = -1;
             Steps.Clear(); Later.Clear();
             Pos = Entrance();
         }
@@ -71,6 +72,7 @@ namespace TphAccess
                 if (Level != null) a();
             }
             if (!Mod.LevelReady) { Steps.Clear(); return; }
+            if (Gone(_browsed)) _browsed = null;
             if (_locked is MonoBeast beast) { if (beast.HasBeenDestroyed()) _locked = null; else Pos = Snap(beast.Position); }
             else if (_locked is Character ch)
             {
@@ -105,6 +107,7 @@ namespace TphAccess
                 if (!(old is CursorStaffHeld) && !(old is CursorRoomBuild) && !Ui.Active) After(0.2f, () => { if (!ToolActive && !Ui.Active) Speech.Say(L.T("Tool put away", "Werkzeug weggelegt"), false); });
                 return;
             }
+            _browsed = null;
             if (!(mode is CursorVaccinate)) _locked = null;
             Ui.EnterWorld(false);
             Build.ModeStarted(mode, old);
@@ -133,7 +136,7 @@ namespace TphAccess
             if (Keys.Down(KeyCode.Escape)) { Build.Escape(); return; }
             if (Keys.Repeat(KeyCode.PageDown)) { if (Keys.Ctrl) Category(1); else Scan(1); return; }
             if (Keys.Repeat(KeyCode.PageUp)) { if (Keys.Ctrl) Category(-1); else Scan(-1); return; }
-            if (Keys.Down(KeyCode.Home)) { Release(); Pos = Entrance(); Moved(); return; }
+            if (Keys.Down(KeyCode.Home)) { GoHome(); return; }
             if (Keys.Down(KeyCode.Space)) { TogglePause(); return; }
             if (Keys.Down(KeyCode.Comma)) { Speed(-1); return; }
             if (Keys.Down(KeyCode.Period)) { Speed(1); return; }
@@ -194,7 +197,33 @@ namespace TphAccess
             Speech.Say(L.T("Camera moved, rotated and zoomed", "Kamera bewegt, gedreht und gezoomt"));
         }
 
-        private static void Release() { _locked = null; }
+        private static void Release() { _locked = null; _browsed = null; }
+
+        private static bool Gone(ICursorSelectable o)
+        {
+            if (o is MonoBeast b) return b.HasBeenDestroyed();
+            if (o is Character c) return c.HasBeenDestroyed() || c.GameObject == null;
+            return o is Entity e && e.HasBeenDestroyed();
+        }
+
+        private static Vector3 PositionOf(ICursorSelectable o) => o is Character c ? c.Position : o is RoomItem i ? i.WorldPosition : o is MonoBeast mb ? mb.Position : RoomCentre((Room)o);
+
+        /// <summary>Moves the cursor to the object chosen with Page Up or Page Down.</summary>
+        private static bool GoToBrowsed()
+        {
+            if (_browsed == null) return false;
+            _locked = _browsed;
+            _browsed = null;
+            Pos = Snap(PositionOf(_locked));
+            _lastRoom = RoomAt(Tile);
+            return true;
+        }
+
+        private static void GoHome()
+        {
+            if (!GoToBrowsed()) { Release(); Pos = Entrance(); Moved(); return; }
+            Speech.Say(Announcer.Join(L.T("Moved to ", "Gegangen zu ") + NameOf(_locked), _locked is Room ? "" : RoomName(_lastRoom), Plugin.ReadCoordinates.Value ? Coord(Tile) : ""));
+        }
 
         private static void MoveDir(int i)
         {
@@ -305,7 +334,7 @@ namespace TphAccess
             return list;
         }
 
-        public static ICursorSelectable Selected => _locked ?? Objects(Tile).FirstOrDefault();
+        public static ICursorSelectable Selected => _browsed ?? _locked ?? Objects(Tile).FirstOrDefault();
 
         public static string Describe(bool full)
         {
@@ -439,6 +468,7 @@ namespace TphAccess
         // ---- Actions -----------------------------------------------------------------------------------------
         private static void CycleTile(int d)
         {
+            _browsed = null;
             List<ICursorSelectable> list = Objects(Tile);
             if (list.Count == 0) { Speech.Say(L.T("Nothing here", "Hier ist nichts")); return; }
             int i = _locked == null ? (d > 0 ? 0 : list.Count - 1) : ((list.IndexOf(_locked) + d) % list.Count + list.Count) % list.Count;
@@ -450,12 +480,14 @@ namespace TphAccess
         {
             ICursorSelectable o = Selected;
             if (o == null || !o.IsSelectable()) { Speech.Say(L.T("Nothing to open here", "Hier gibt es nichts zu öffnen")); return; }
+            GoToBrowsed();
             Level.BuildEvents.OnCursorSelectObject?.Invoke(o);
             After(0.7f, () => { if (!Ui.Active && !ToolActive && !Ui.FocusMenu<InspectorMenu>()) Speech.Say(NameOf(o)); });
         }
 
         private static void PickUp()
         {
+            GoToBrowsed();
             ICursorSelectable o = Selected;
             if (o is Room) o = Objects(Tile).FirstOrDefault(x => x is Staff || x is RoomItem);
             if (o == null || !(o is Staff || o is RoomItem) || !o.CanDragHoldSelect()) { Speech.Say(L.T("Nothing to pick up", "Nichts zum Aufheben")); return; }
@@ -481,11 +513,11 @@ namespace TphAccess
                 }
                 _sellAsked = null;
                 string text = i.LocalisedName + L.T(" sold for ", " verkauft für ") + StringUtils.FormatCurrency(i.SellValue());
-                _locked = null;
+                Release();
                 Level.BuildEvents.OnCursorDeleteObject?.Invoke(o);
                 Speech.Say(text);
             }
-            else if (o is Room r && !r.Definition.IsHospitalOrBay && !r.Definition.IsHospitalUnbuilt) { _locked = null; Level.BuildEvents.OnCursorDeleteObject?.Invoke(o); }
+            else if (o is Room r && !r.Definition.IsHospitalOrBay && !r.Definition.IsHospitalUnbuilt) { Release(); Level.BuildEvents.OnCursorDeleteObject?.Invoke(o); }
             else Speech.Say(L.T("Nothing to sell", "Nichts zu verkaufen"));
         }
 
@@ -524,6 +556,7 @@ namespace TphAccess
                 if (ScanList().Count > 0) break;
             }
             _scan = -1;
+            _browsed = null;
             Speech.Say(L.T(CategoryEn[_category], CategoryDe[_category]) + ", " + ScanList().Count);
         }
 
@@ -535,12 +568,16 @@ namespace TphAccess
             if (list.Count == 0) { Speech.Say(L.T(CategoryEn[_category], CategoryDe[_category]) + L.T(": none", ": keine")); return; }
             _scan = _scan < 0 ? (d > 0 ? 0 : list.Count - 1) : ((_scan + d) % list.Count + list.Count) % list.Count;
             ICursorSelectable o = list[_scan];
-            GridCoord from = Tile;
-            Vector3 target = o is Character c ? c.Position : o is RoomItem i ? i.WorldPosition : o is MonoBeast mb ? mb.Position : RoomCentre((Room)o);
+            Vector3 target = PositionOf(o);
             string relative = Relative(target.ToGridCoord());
-            Pos = Snap(target);
-            _locked = ToolActive && !(Mode is CursorVaccinate) ? null : o;
-            _lastRoom = RoomAt(Tile);
+            if (ToolActive)
+            {
+                // With a tool or a person in hand the cursor goes there at once, ready for Enter.
+                Pos = Snap(target);
+                _locked = Mode is CursorVaccinate ? o : null;
+                _lastRoom = RoomAt(Tile);
+            }
+            else _browsed = o;
             string extra = "";
             if (o is Room r)
             {

@@ -11,7 +11,7 @@ using UnityEngine.EventSystems;
 
 namespace TphAccess
 {
-    [BepInPlugin("tph.access", "Two Point Hospital Access", "1.0.0")]
+    [BepInPlugin("tph.access", "Two Point Hospital Access", "1.1.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource Log;
@@ -19,6 +19,7 @@ namespace TphAccess
         public static ConfigEntry<bool> TestDriver;
         public static ConfigEntry<bool> ReadTooltips;
         public static ConfigEntry<bool> ReadCoordinates;
+        public static ConfigEntry<bool> Controller;
         public static string Folder;
 
         private void Awake()
@@ -29,6 +30,7 @@ namespace TphAccess
             TestDriver = Config.Bind("Debug", "TestDriver", false, "Read test key presses from testkeys.txt in the plugin folder. Leave this off.");
             ReadTooltips = Config.Bind("Speech", "ReadTooltips", true, "Read tooltips after the label of a menu item.");
             ReadCoordinates = Config.Bind("Speech", "ReadCoordinates", true, "Read tile coordinates while moving around the hospital.");
+            Controller = Config.Bind("Input", "Controller", true, "Use a connected game controller.");
             Speech.Init(Folder);
             var harmony = new Harmony("tph.access");
             foreach (Type type in typeof(Plugin).Assembly.GetTypes())
@@ -73,6 +75,7 @@ namespace TphAccess
                 }
                 if (!Enabled) return;
                 if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false;
+                Pad.Tick();
                 Announcer.Tick();
                 bool menu = Ui.Active;
                 Ui.Tick();
@@ -89,7 +92,8 @@ namespace TphAccess
 
         private static void Global()
         {
-            if (Keys.Down(KeyCode.F1)) Ui.ShowHelp();
+            if (Pad.Commands) Ui.ShowCommands();
+            else if (Keys.Down(KeyCode.F1)) Ui.ShowHelp();
             else if (Keys.Down(KeyCode.F2)) Announcer.Status();
             else if (Keys.Down(KeyCode.F3)) Announcer.Objectives();
             else if (Keys.Down(KeyCode.F4)) Speech.History(Keys.Shift ? 1 : -1);

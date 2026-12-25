@@ -844,26 +844,51 @@ namespace TphAccess
         private static UiPanel _beforeHelp;
         private static bool _helpFromWorld;
 
+        private static int _indexBeforeHelp, _cellBeforeHelp;
+
         public static void ShowHelp()
         {
+            ShowList(Help.Lines().Select(t => new UiItem { Text = t, Activate = () => Speech.Say(t) }).ToList(), L.T("Help", "Hilfe"), L.T("Help. Up and down to read, Escape to close", "Hilfe. Hoch und runter zum Lesen, Escape zum Schließen"));
+        }
+
+        /// <summary>Start on the controller: everything that has no button of its own.</summary>
+        public static void ShowCommands()
+        {
+            string name = L.T("Commands", "Befehle");
+            ShowList(Help.Commands().Select(c => new UiItem { Text = c.Key, Activate = () => { CloseHelp(false); Pad.Queue(c.Value); } }).ToList(), name, name);
+        }
+
+        private static void ShowList(List<UiItem> lines, string name, string intro)
+        {
             if (_help != null) { CloseHelp(); return; }
-            List<UiItem> lines = Help.Lines().Select(t => new UiItem { Text = t, Activate = () => Speech.Say(t) }).ToList();
+            _indexBeforeHelp = _index;
+            _cellBeforeHelp = _cell;
             _helpFromWorld = !Active;
             _beforeHelp = _panel;
-            _help = new UiPanel { Virtual = () => lines, Name = L.T("Help", "Hilfe"), Key = -2 };
+            _help = new UiPanel { Virtual = () => lines, Name = name, Key = -2 };
             Active = true;
             _announceAt = -1f;
             SetPanel(_help);
             Refresh();
-            Focus(true, L.T("Help. Up and down to read, Escape to close", "Hilfe. Hoch und runter zum Lesen, Escape zum Schließen"));
+            Focus(true, intro);
         }
 
-        private static void CloseHelp()
+        private static void CloseHelp(bool say = true)
         {
             _help = null;
             _panels = FindPanels();
-            if (_helpFromWorld && Mod.LevelReady) { EnterWorld(true); return; }
-            SetPanel(_panels.FirstOrDefault(p => _beforeHelp != null && p.Id == _beforeHelp.Id) ?? TopWindow() ?? _panels.FirstOrDefault());
+            if (_helpFromWorld && Mod.LevelReady) { EnterWorld(say); return; }
+            UiPanel before = _panels.FirstOrDefault(p => _beforeHelp != null && p.Id == _beforeHelp.Id);
+            if (!say && before != null)
+            {
+                // The command speaks for itself; stay on the same item.
+                SetPanel(before);
+                _index = _indexBeforeHelp;
+                _cell = _cellBeforeHelp;
+                Refresh();
+                return;
+            }
+            SetPanel(before ?? TopWindow() ?? _panels.FirstOrDefault());
             AnnouncePanel(0f);
         }
 

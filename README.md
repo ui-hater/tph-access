@@ -1,6 +1,6 @@
 # Two Point Hospital Access
 
-Makes Two Point Hospital playable with the keyboard and NVDA. The mod speaks through NVDA (speech and braille). It speaks German if the game is set to German, otherwise English.
+Makes Two Point Hospital playable with the keyboard or a controller, and NVDA. The mod speaks through NVDA (speech and braille). It speaks German if the game is set to German, otherwise English.
 
 Press F1 anywhere in the game for a list of the keys that work right now. Read it with the arrow keys and close it with Escape.
 
@@ -39,12 +39,47 @@ To update, do the same again and replace the files. Tested with game version 1.3
 
 - B rooms, I items, H hire, S staff, P patients, L illnesses, O overview, N notifications
 - Arrows: one tile. Ctrl+arrows: five tiles. Shift+arrows: to the next room or object
-- Page Up, Page Down: go through objects. With Ctrl: change category (rooms, staff, patients, repairs, corridor items, entrances, plots, monobeasts)
-- Enter: open. Tab: next thing on this tile. K: details. C: coordinates, walls, doors. Home: entrance
+- Page Up, Page Down: go through objects. The cursor stays where it is. With Ctrl: change category (rooms, staff, patients, repairs, corridor items, entrances, plots, monobeasts)
+- Home: move the cursor to the object chosen with Page Up or Page Down. Otherwise, or pressed again: entrance
+- Enter: open. Tab: next thing on this tile. K: details. C: coordinates, walls, doors
 - G: pick up staff or an item. Delete twice: sell
 - Space: pause. Comma, Period: slower, faster
 - V: moves the camera, only needed for the tutorial
 - Escape: pause menu
+
+## Controller
+
+Xbox button names; PlayStation and Switch controllers use the buttons in the same places. Press F1 for the controller keys that work right now.
+
+Everywhere:
+
+- Start: command list with everything that has no button of its own (build, buy, hire, lists, save, help)
+- D-pad or left stick: arrow keys. A: Enter. B: Escape
+- View: switch between the hospital and the menu panels
+- Left trigger + X: repeat the last speech. Right trigger + bumpers: older, newer messages
+
+Menus:
+
+- Bumpers: previous, next panel. X: read the item again. Y: pause, or switch a checkbox
+- Right stick: up and down jump ten items, left and right change a slider inside a row
+- Press left stick, right stick: first, last item. Right trigger + A: right click
+
+Hospital:
+
+- Bumpers: go through objects. With left trigger: change category
+- Press left stick: move the cursor to the chosen object, otherwise to the entrance
+- Left trigger + D-pad: five tiles. Right trigger + D-pad: to the next room or object
+- X: details. Y: next thing on this tile. Left trigger + Y: objectives. Press right stick: coordinates
+- Right trigger + X: pick up. Right trigger + Y twice: sell an item
+- Right stick: up pause, down status, left slower, right faster
+
+Building and placing:
+
+- Y: find a place. Bumpers: rotate an item. X: what is missing, or does it fit
+- Right trigger + Y: build the smallest room. Left trigger + Y: item list. Right trigger + X: remove an item
+- Left trigger + D-pad: small steps with an item. Left trigger + A: finish the room
+
+Typing text still needs the keyboard. To turn controller support off, set `Controller` to false in the settings file.
 
 ## Building a room
 
